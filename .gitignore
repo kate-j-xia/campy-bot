@@ -10,3 +10,7 @@ config.py
 app.old
 main.old
 
+
+.venv/
+.pytest_cache/
+__pycache__/
