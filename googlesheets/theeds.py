@@ -15,7 +15,7 @@ COMPLETION_MAX_NUM = 5
 
 UPLOADS_RANGE_NAME = "Online Uploads!C2:I"
 UPLOADS_COL_START = 2
-UPLOADS_COL_END = 6
+UPLOADS_COL_END = 7
 UPLOADS_MAX_NUM = 5
 
 def parse_completions(grades: dict, values: list):

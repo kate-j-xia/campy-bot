@@ -60,6 +60,7 @@ I built the first version in 2024 (tagged `original-2024`). Coming back to it, t
 - **Reminders leaked between writers.** The message was built up inside a loop, so each writer also got the reminders for everyone before them.
 - **Names were matched by first name only.** Two people with the same first name could get each other's reminders, and unmatched writers were skipped silently. The bot now messages nobody when it is unsure, and tells the editor.
 - **The bot said grading was done even when it failed.** Errors were printed and dropped. Now they reach the person who ran the command.
+- **Perfect work could not score 100%.** The total was set too high, and the upload check skipped a column, so upload points could never be earned. Grades are now out of 90: 70 for assignments and 20 for uploads.
 - **Requests were not verified.** Anyone with the server address could run commands. Requests now need a valid Slack signature, and SSL checks are back on.
 - **The tests could not run.** They are replaced with tests that cover each problem above.
 
