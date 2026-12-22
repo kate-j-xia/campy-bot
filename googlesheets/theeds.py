@@ -2,7 +2,6 @@
 
 # import asyncio
 # from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 # from tokenize import tokenize
 import itertools
 
@@ -105,54 +104,31 @@ def parse_grades(values: list) -> dict:
     
     return results
 
-def update_grades(sheet_id: str, writers: list, grades: dict):
+def update_grades(sheet_id: str, writers: list, grades: dict) -> int:
     """
-        Updates writers grades on the grade sheet
-    """  
-    try:        
-        index = const.GRADES_UPDATE_STARTING_ROW  # data starts at row 4
-        for row in writers:
-            index += 1
-            if row and row[0].lower() != 'writer'.lower():
-                lastname = row[0].lower()
-                firstname = row[1].lower() 
-                writer = utils.get_writer_name(row[2])
-                # TODO: use fullname as the key  
-                # g = grades.get(firstname)    
-                g = grades.get(writer)
-                range = f'E{index}:F{index}'
-                values = [[g.grade, g.total]]                
+        Updates writers grades on the grade sheet and returns how many were updated
+    """
+    count = 0
+    # data starts on the row after GRADES_UPDATE_STARTING_ROW
+    for index, row in enumerate(writers, start=const.GRADES_UPDATE_STARTING_ROW + 1):
+        if row and row[0].lower() != 'writer':
+            g = grades[utils.get_writer_name(row[2])]
+            utils.update_values(sheet_id, f'E{index}:F{index}', "USER_ENTERED", [[g.grade, g.total]])
+            count += 1
+    return count
 
-                utils.update_values(sheet_id, range, "USER_ENTERED", values)        
-                print(f'update_grades(): range = {range}, grade = {values}')  
-    except HttpError as error:
-        print(f"An error occurred in update_grades(): {error}")
-        return error
-
-def do_grading():
+def do_grading() -> int:
     """
-        Give grades based on status on production sheets
+        Give grades based on status on production sheets.
+        Returns the number of writers graded, and raises if anything goes wrong.
     """
-    try:
-        writers = utils.get_sheet_values(GRADES_SHEET_ID, GRADES_RANGE_NAME)
-        if not writers: 
-            print('grade(): failed to grade - NO writers')
-            return {}
-        grades = parse_grades(writers)
-        completions = utils.get_sheet_values(COMPLETION_SHEET_ID, COMPLETION_RANGE_NAME)
-        parse_completions(grades, completions)
-        uploads = utils.get_sheet_values(UPLOADS_SHEET_ID, UPLOADS_RANGE_NAME)
-        parse_uploads(grades, uploads)
-        print(f'grade(): got {len(grades)} grades, updating...')
-        grades = update_grades(GRADES_SHEET_ID, writers, grades)
-        # for g in grades.values():
-        #     print(f'{g}')
-        # return 'OK'
-        return grades
-    
-    except HttpError as err:
-        print(err)
-        return [err]
+    writers = utils.get_sheet_values(GRADES_SHEET_ID, GRADES_RANGE_NAME)
+    if not writers:
+        raise ValueError("no writers found on the grade sheet")
+    grades = parse_grades(writers)
+    parse_completions(grades, utils.get_sheet_values(COMPLETION_SHEET_ID, COMPLETION_RANGE_NAME))
+    parse_uploads(grades, utils.get_sheet_values(UPLOADS_SHEET_ID, UPLOADS_RANGE_NAME))
+    return update_grades(GRADES_SHEET_ID, writers, grades)
 
 if __name__ == "__main__":
     do_grading()

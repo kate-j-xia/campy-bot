@@ -6,78 +6,39 @@ import pandas as pd
 from .gauth import authenticate
 from .production import Production
 
-def get_sheet():  
+def get_sheet():
     """
         returns the Google Sheet object handler
     """
-    creds = authenticate()
-
-    try:
-        service = build("sheets", "v4", credentials=creds)
-        # Call the Sheets API
-        sheet = service.spreadsheets()
-        return sheet
-
-    except HttpError as err:
-        print(f'get_sheet_service(): {err}')
-        return err
+    return build("sheets", "v4", credentials=authenticate()).spreadsheets()
 
 def get_sheet_values(sheet_id: str, range_name: str) -> list:
     """
         get a single sheet values based on the given sheetID and range name
     """
-    try:
-        # Call the Sheets API for single sheet range
-        sheet = get_sheet()
-        result = (
-            sheet.values()
-            .get(spreadsheetId=sheet_id, range=range_name)
-            .execute()
-        )
-        values = result.get("values", [])
-        if not values:
-            print("No data found.")
-            return
+    result = get_sheet().values().get(spreadsheetId=sheet_id, range=range_name).execute()
+    values = result.get("values", [])
+    if not values:
+        print("No data found.")
+        return []
 
-        # Googlesheets will omit empty cells
-        df = pd.DataFrame(values)
-        df_replace = df.replace([''], [None])
+    # Googlesheets will omit empty cells
+    df = pd.DataFrame(values)
+    results = df.replace([''], [None]).values.tolist()
+    print(f"get_sheet_values(): got {len(results)} rows")
+    return results
 
-        # convert back to list with empty cells 
-        results = df_replace.values.tolist()
-        # print(f'get_sheet_values(): {results}')
-        print(f"get_sheet_values(): got {len(results)} rows")
-        return results
-
-    except HttpError as err:
-        print(err)
-        return [err]
-    
 def update_values(sheet_id, range_name, value_input_option, values):
     """
         Update the sheet values for the given range
     """
-    try:
-        # service = build("sheets", "v4", credentials=creds)
-        sheet = get_sheet()
-        body = {"values": values}
-        result = (
-            sheet.values()
-            .update(
-                spreadsheetId=sheet_id,
-                range=range_name,
-                valueInputOption=value_input_option,
-                body=body,
-            )
-            .execute()
-        )
-        print(f"{result.get('updatedCells')} cells updated.")
-        return result
-    except HttpError as error:
-        print(f"An error occurred: {error}")
-        return error
+    return get_sheet().values().update(
+        spreadsheetId=sheet_id,
+        range=range_name,
+        valueInputOption=value_input_option,
+        body={"values": values},
+    ).execute()
 
-  
 def batch_get_sheet_values(sheet_id: str, range_names) -> list:
   """
     get a single sheet values based on the given sheetID and range name

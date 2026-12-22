@@ -20,78 +20,29 @@ SUB_COMMAND_GRADE = "grade"
 
 app = FastAPI()
 
-def gen_results(response_url: str, response_text: str):
-    print(f'gen_results(): waiting for grading...')
+def send_response(response_url: str, text: str):
+    resp = requests.post(response_url, json={"text": text}, timeout=10)
+    print(f'send_response(): slack replied {resp.status_code}')
+
+def gen_results(response_url: str):
+    """
+        Runs grading in the background, then tells the user what really happened
+    """
     start_time = time.time()
+    try:
+        count = do_grading()
+        text = f"Grading done: updated {count} writers."
+    except Exception as e:
+        print(f'gen_results(): grading failed - {e!r}')
+        text = "Grading failed. Some grades may not be updated, so please check the grade sheet and try again."
+    print(f'gen_results(): finished in {time.time() - start_time:.1f} sec')
+    send_response(response_url, text)
 
-    # Simulate a long-running task    
-    # time.sleep(66)
-    # print(f'production_status(): DONE waiting {(time.time() - start_time)} sec...')
+def grade(response_url: str, background_tasks: BackgroundTasks) -> str:
+    # Slack needs a reply within 3 seconds, so grading runs after we respond
+    background_tasks.add_task(gen_results, response_url)
+    return "Grading started. You will get a message here when it finishes."
 
-    grades = do_grading()
-    # await grade()
-    
-    if not grades:
-        # slack_client.chat_postMessage(channel='#campy', text=f'Getting grades...!')
-        print(f"grading failed...")
-    else:
-        # slack_client.chat_postMessage(channel='#campy', text=f'Calculated some grades: DONE!')    
-        print(f'gen_results(): DONE grading...{(time.time() - start_time)})')
-
-    #  with aiohttp.ClientSession() as session:
-    with requests.Session() as session:
-        print(f'send_results(): sending http POST - {response_url} -> {response_text}')
-        delayed_resp = {
-            "text": response_text
-        }
-        with session.post(response_url, json=delayed_resp) as resp:
-            print(f'gen_results(): posted to webhook {response_url} - {resp.status_code}, {resp.text}, {resp.content}\n')
-            print(f'gen_results(): response headers = {resp.headers}')
-
-def launch_task(background_tasks: BackgroundTasks, param1: str, param2: str):
-    print(f'launch_task() in background...')
-    background_tasks.add_task(gen_results, param1, param2)
-    # asyncio.run(gen_results(param1, param2))
-    # loop = asyncio.new_event_loop()
-    # asyncio.set_event_loop(loop)
-    # loop.create_task(gen_results(param1, param2))
-    # loop.run_forever()
-
-    # asyncio.run(main()
-
-
-# @app.route('/productions', methods = ['GET', 'POST'])
-@app.get("/productions")
-async def production_status(request: Request):
-    slack_client = slackAPI.get_slack_client()
-    print("Getting production status... ")
-       
-    # grades = await grade()
-    # await grade()
-    
-    # if not grades:
-    #     slack_client.chat_postMessage(channel='#campy', text=f'Getting grades...!')
-    #     # return "grades not ready..."
-    # else:
-    #     slack_client.chat_postMessage(channel='#campy', text=f'Calculated some grades: DONE!')
-        
-    slack_client.chat_postMessage(channel=config.SLACK_CHANNEL_ID, text=f'Calculated some grades: DONE!')
-    return {"message": "production status checked"}
-
-def grade(client: WebClient, response_url: str, background_tasks: BackgroundTasks):
-
-    # Send immediate acknowledgment
-    client.chat_postMessage(
-        channel=config.SLACK_CHANNEL_ID,
-        text="Your request is being processed. You will receive a response shortly."
-    )
-    ack_response = "Processing your request. This might take a few seconds..."    
-    # Send delayed response
-    response_text = "After processing, production status checked, grading DONE"
-    launch_task(background_tasks, response_url, response_text)
-
-    return ack_response
-    
 def send_reminder(client: WebClient, assignments: dict, users: dict):
     mesg = ""
     for writer, tasks in assignments.items():
@@ -174,7 +125,7 @@ async def production_status(request: Request, background_tasks: BackgroundTasks)
                 notify(slack_client, users, sub_commands)
             elif sub_commands[0] == SUB_COMMAND_GRADE:
                 print(f'production_status(): grading...')
-                grade(slack_client, response_url, background_tasks)
+                grade(response_url, background_tasks)
         # return with an empty body to prevent `null`
         # return JSONResponse(content={})  
         response = {            
