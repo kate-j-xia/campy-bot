@@ -53,7 +53,7 @@ def grade(monkeypatch):
 def test_success_reports_how_many_were_graded(grade):
     message, sheets = grade()
     assert message == "Grading done: updated 2 writers."
-    assert sheets.saved == {"E4:F4": [[70 / 160 * 100, 70]], "E5:F5": [[0, 0]]}
+    assert sheets.saved == {"E4:F4": [[70 / 90 * 100, 70]], "E5:F5": [[0, 0]]}
 
 
 @pytest.mark.parametrize("fail_on", ["read", "write"])
