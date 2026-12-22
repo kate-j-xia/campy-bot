@@ -1,21 +1,11 @@
 from slack import WebClient
-import ssl
 import config
 
 # Slack Bot User OAuth Token
 SLACK_CLIENT_TOKEN = config.SLACK_CLIENT_TOKEN
-# SLACK_SIGNING_SECRET = config.slack_signing_secret
- 
-def get_slack_client():
-    ssl_context = ssl.create_default_context()
-    ssl_context.check_hostname = False
-    ssl_context.verify_mode = ssl.CERT_NONE
 
-    client = WebClient(token=SLACK_CLIENT_TOKEN, ssl=ssl_context)
-    # client = slack.WebClient(token=SLACK_CLIENT_TOKEN)
-    # client.chat_postMessage(channel=CHANNEL_ID_CAMPY,text='Hello your bot here, what can I do for you?')        
-    return client
-    # slack_event_adapter = SlackEventAdapter(SIGNING_SECRET, '/slack/events', app)
+def get_slack_client():
+    return WebClient(token=SLACK_CLIENT_TOKEN)
 
 def get_users(client: WebClient) -> {}:
     
