@@ -17,33 +17,23 @@ def is_from_slack(body: bytes, headers) -> bool:
     except ValueError:  # malformed timestamp or body
         return False
 
-def get_users(client: WebClient) -> {}:
-    
-    response = client.users_list()
-    usersByName = {}
-    # usersById = {}
-    if response.data.get('ok'):
-        userList = response.data.get('members')
-        if userList:
-            for user in userList:
-                # print(f"get_users(): User ID: {user['id']}, Name: {user['name']}")
-                name = user['profile']['first_name'].lower()
-                usersByName[name] = user['id']
-                # usersById[user['id']] = user['name']
-        print(f'get_users(): {usersByName}')
-        return usersByName # , usersById
-    else:
-        print(f"get_users(): Error retrieving users: {response.data}")
-        return None
-    
-def get_id_by_name(users, username: str) -> str:
-    if users is None or username is None:
-        return ""    
-    return users.get(username)
-
-def send_dm(client: WebClient, user_id: str, message: str):
+def get_users(client: WebClient) -> dict:
     """
-        Sends a direct message to a slack user.
+        Maps each lowercase first name and full name to the ids of everyone who has it
+    """
+    users = {}
+    for user in client.users_list().data.get('members') or []:
+        if user.get('deleted') or user.get('is_bot'):
+            continue
+        profile = user.get('profile', {})
+        names = {(profile.get(key) or '').strip().lower() for key in ('first_name', 'real_name')}
+        for name in names - {''}:
+            users.setdefault(name, []).append(user['id'])
+    return users
+
+def send_dm(client: WebClient, user_id: str, message: str) -> bool:
+    """
+        Sends a direct message to a slack user. Returns whether it was delivered.
     """    
     try:
         response = client.conversations_open(users=user_id)
@@ -51,5 +41,7 @@ def send_dm(client: WebClient, user_id: str, message: str):
 
         client.chat_postMessage(channel=channel_id, text=message)
         print(f'send_dm(): user_id = {user_id}, channel_id = {channel_id} DM sent.')
+        return True
     except Exception as e:
         print(f'send_dm(): Error sending DM - {e}')
+        return False

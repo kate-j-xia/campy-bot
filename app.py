@@ -43,22 +43,35 @@ def grade(response_url: str, background_tasks: BackgroundTasks) -> str:
     background_tasks.add_task(gen_results, response_url)
     return "Grading started. You will get a message here when it finishes."
 
-def send_reminder(client: WebClient, assignments: dict, users: dict):
-    mesg = ""
+def send_reminder(client: WebClient, assignments: dict, users: dict) -> str:
+    """
+        Messages each writer about their own assignments.
+        Returns a summary that names anyone who was not reached.
+    """
+    if not assignments:
+        return "There are no incomplete assignments."
+
+    sent = 0
+    skipped = []
     for writer, tasks in assignments.items():
-        user_id = slackAPI.get_id_by_name(users, writer)
-        if user_id is not None:
-            mesg = mesg + f'Hey <@{user_id}>, reminder that your '
-            for task in tasks:
-                mesg += task 
-            mesg = mesg + ". \nThis is past due, so please notify your Seed as soon as you complete this assignment.\n"
-            slackAPI.send_dm(client, user_id, mesg)
-    if mesg is None or len(mesg) <= 0:   
-        mesg = "There are no incompleted assignments."   
-    # print(f'send_reminder(): mesg = {mesg}')      
-    # client.chat_postMessage(channel=config.SLACK_CHANNEL_ID, text=f'{mesg}')    
-    # client.chat_postMessage(channel=f'@{user_id}', text=f'{mesg}')
-   
+        user_ids = users.get(writer.strip(), [])
+        if not user_ids:
+            skipped.append(f"{writer} (not found in Slack)")
+        elif len(user_ids) > 1:
+            skipped.append(f"{writer} (more than one Slack user has this name)")
+        else:
+            mesg = f"Hey <@{user_ids[0]}>, reminder that your {''.join(tasks)}. \n" \
+                "This is past due, so please notify your Seed as soon as you complete this assignment."
+            if slackAPI.send_dm(client, user_ids[0], mesg):
+                sent += 1
+            else:
+                skipped.append(f"{writer} (Slack could not deliver it)")
+
+    summary = f"Sent {sent} reminder{'' if sent == 1 else 's'}."
+    if skipped:
+        summary += " Not reminded: " + ", ".join(skipped) + "."
+    return summary
+
 def notify(client: WebClient, users, commands):
     incompletes = get_incompleted(commands)
     if incompletes is None:
