@@ -17,3 +17,6 @@ SEED_RANGE_NAME = "A2:I"
 SEED_BASE_COLUMN = 3
 SEED_INCOMP_COL_START = 1
 SEED_INCOMP_COL_END = 5
+
+COMPLETION_SHEET_ID = "<your completion sheet id>"
+UPLOADS_SHEET_ID = "<your online uploads sheet id>"

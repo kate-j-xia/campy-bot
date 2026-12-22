@@ -3,19 +3,16 @@ import itertools
 from .production import Production
 from . import utils
 from . import constants as const
+import config
 
-GRADES_SHEET_ID = "18Eeer2gG0OCfR9LwxlFhiXLE2kyLXTMMTvse3SUiaYo"
 GRADES_RANGE_NAME = "A4:L"
 GRADES_UPDATE_RANGE_NAME = "E4:F"
-
-COMPLETION_SHEET_ID = "14Uo9HBfeEo-j7kzHLQ3NDRsjKyshA_EcfhX2S4GKRBM" 
 
 COMPLETION_RANGE_NAME = "C2:I"
 COMPLETION_COL_START = 2
 COMPLETION_COL_END = 7
 COMPLETION_MAX_NUM = 5
 
-UPLOADS_SHEET_ID = "1-nkn_oOwenidq_dHRcgW5Ic_G5_zcei668oG5TCmVFE"
 UPLOADS_RANGE_NAME = "Online Uploads!C2:I"
 UPLOADS_COL_START = 2
 UPLOADS_COL_END = 6
@@ -110,13 +107,13 @@ def do_grading() -> int:
         Give grades based on status on production sheets.
         Returns the number of writers graded, and raises if anything goes wrong.
     """
-    writers = utils.get_sheet_values(GRADES_SHEET_ID, GRADES_RANGE_NAME)
+    writers = utils.get_sheet_values(config.GRADES_SHEET_ID, GRADES_RANGE_NAME)
     if not writers:
         raise ValueError("no writers found on the grade sheet")
     grades = parse_grades(writers)
-    parse_completions(grades, utils.get_sheet_values(COMPLETION_SHEET_ID, COMPLETION_RANGE_NAME))
-    parse_uploads(grades, utils.get_sheet_values(UPLOADS_SHEET_ID, UPLOADS_RANGE_NAME))
-    return update_grades(GRADES_SHEET_ID, writers, grades)
+    parse_completions(grades, utils.get_sheet_values(config.COMPLETION_SHEET_ID, COMPLETION_RANGE_NAME))
+    parse_uploads(grades, utils.get_sheet_values(config.UPLOADS_SHEET_ID, UPLOADS_RANGE_NAME))
+    return update_grades(config.GRADES_SHEET_ID, writers, grades)
 
 if __name__ == "__main__":
     do_grading()

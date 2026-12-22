@@ -69,3 +69,11 @@ def test_empty_grade_sheet_is_reported_as_failure(grade):
 
 def test_status_page_no_longer_claims_grading_is_done():
     assert TestClient(campy.app).get("/productions").status_code == 405
+
+
+def test_grading_reads_the_sheets_named_in_config(monkeypatch):
+    import config
+    read = []
+    monkeypatch.setattr(utils, "get_sheet_values", lambda sheet_id, name: read.append(sheet_id) or [["Writer", "", ""]])
+    theeds.do_grading()
+    assert read == [config.GRADES_SHEET_ID, config.COMPLETION_SHEET_ID, config.UPLOADS_SHEET_ID]
