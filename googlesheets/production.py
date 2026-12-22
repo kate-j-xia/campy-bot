@@ -1,5 +1,3 @@
-from .constants import POINTS_MAX
-
 class Production:
     def __init__(self, username, firstname=None, lastname=None):
         self.username = username
@@ -17,10 +15,8 @@ class Production:
         self.final_draft = 0
 
         # total points earned
-        # self.total = self.story_ideas + self.sources + self.outline + self.first_draft + self.final_draft + self.uploaded
         self.total = 0
         # final grade in percentage
-        # self.grade = self.total / POINTS_MAX * 100
         self.grade = 0
 
         self.status = None

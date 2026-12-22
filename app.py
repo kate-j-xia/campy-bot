@@ -1,14 +1,9 @@
-# from flask import Flask
-from fastapi import FastAPI, Request, Response, BackgroundTasks, HTTPException, status
-# from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Request, BackgroundTasks, HTTPException, status
 import uvicorn
 import time
 
 from slack import WebClient
 import requests
-import json
-
-# from slackeventsapi import SlackEventAdapter
 
 from googlesheets.theeds import do_grading
 from googlesheets.notification import get_incompleted
@@ -125,13 +120,6 @@ async def production_status(request: Request, background_tasks: BackgroundTasks)
 async def root():
     return {"message": "Hello from Campy Bot"}
 
-# @app.route('/')
-# @app.route('/index')
-# def index():   
-#     return 'Hello from Campy Bot'
-
 if __name__ == "__main__":
-    # app.run(debug=True)
     uvicorn.run(app, host="0.0.0.0", port=6888)
-
 

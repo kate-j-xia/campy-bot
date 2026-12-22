@@ -1,8 +1,6 @@
 from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 
 from .gauth import authenticate
-from .production import Production
 
 def get_sheet():
     """
@@ -37,62 +35,7 @@ def update_values(sheet_id, range_name, value_input_option, values):
         body={"values": values},
     ).execute()
 
-def batch_get_sheet_values(sheet_id: str, range_names) -> list:
-  """
-    get a single sheet values based on the given sheetID and range name
-  """
-  try:
-    # Call the Sheets API for single sheet range
-
-    sheet = get_sheet()
-  
-    result = (
-        sheet.values()
-        .batchGet(spreadsheetId=sheet_id, ranges=range_names)
-        .execute()
-    )
-    values = result.get("valueRanges", [])
-
-    if not values:
-      print("No data found.")
-      return
-
-    print(f"batch_get_sheet_values(): got {len(values)} rows")
-    return values
-
-  except HttpError as err:
-    print(err)
-    return [err]
-
-def parse_results(values: list) -> list:
-    results = []
-    if values:
-        for row in values:
-            if row:
-                # print(f"{row}")
-                print(f"{row[0], row[1], row[2]} ")
-                p = Production(row[0], row[1], row[2])
-                if p.status == "Done":
-                    results.append(p)
-    print(f'Got {len(results)} items DONE:')
-    for p in results:
-        print(f'{p}')
-    return results
-
 def get_writer_name(name_str: str) -> str:
     if name_str is None:
         return ""
     return name_str.lower()
-
-    # name = name_str.split(' ')
-    # for token in name:
-    #     print(token)
-    # firstname = name[0].lower()
-    # lastname = name[1] # TODO: some lastname missing on the sheet
-    # fullname = (firstname, lastname)
-
-    # TODO: this is a bug - need to populate sheets with lastname first 
-    # then use fullname instead of firstname as the dict key
-
-    # return firstname
-

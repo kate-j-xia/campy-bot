@@ -1,46 +1,9 @@
-import os.path
-
-# import asyncio
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
-from tokenize import tokenize
-import itertools
-from pathlib import Path
-
-from .gauth import authenticate
-from .production import Production
 from . import utils
 from . import constants as const
 import config
 
-COMPLETION_SHEET_ID = "14Uo9HBfeEo-j7kzHLQ3NDRsjKyshA_EcfhX2S4GKRBM" 
-COMPLETION_RANGE_NAME = "C2:I"
-COMPLETION_COL_START = 2
-COMPLETION_COL_END = 7
-COMPLETION_MAX_NUM = 5
-
-UPLOADS_SHEET_ID = "1-nkn_oOwenidq_dHRcgW5Ic_G5_zcei668oG5TCmVFE"
-UPLOADS_RANGE_NAME = "Online Uploads!C2:I"
-UPLOADS_COL_START = 2
-UPLOADS_COL_END = 6
-UPLOADS_MAX_NUM = 5
-
-ASSIGNMENTS_SHEET_ID = "1-nkn_oOwenidq_dHRcgW5Ic_G5_zcei668oG5TCmVFE"
-STORY_RANGE_NAME = "Story Assignments!A2:H"
-STORY_COL_START = 2
-STORY_COL_END = 6
-STORY_MAX_NUM = 5
-
-ART_RANGE_NAME = "Art Assignments!A2:I"
-SOCIAL_MEDIA_RANGE_NAME = "Social Media!A2:I"
-
 STATUS_INCOMPLETE = "Incomplete"
 STATUS_COMPLETE = "Complete"
-
-GRADES_BASE_COLUMN = 6
-
-def get_project_root() -> Path:
-    return Path(__file__).parent.parent
 
 def update_incompletes(incompletes: dict, writer: str, value: str):
     if writer not in incompletes:
@@ -57,58 +20,17 @@ def check_seed_incompletes(incompletes: dict, values: list, which_column=0):
     print(f'check_seed_incompletes(): requested for column {which_column}...')    
     for row in values:        
         if row and row[2] and row[2].lower() != 'writer':
-            # print(f'check_seed_incompletes(): {row}')
             writer = utils.get_writer_name(row[2])
-            # column_name = const.Incompletes(which_column).name
-            # status = int(row[SEED_BASE_COLUMN + which_column])           
             column_name = const.NUMBER_TO_ASSIGNMENTS[which_column] + " for your " + row[0] # story category
             if row[1] is not None: # story name
                 column_name += " story _" + row[1] + "_"           
             status = row[config.SEED_BASE_COLUMN + which_column]
             if status != STATUS_COMPLETE:
-            # if status <= 0:
                 if status is None:
                     status = STATUS_INCOMPLETE
                 update_incompletes(incompletes, writer, column_name + " is " + str(status).lower())
                 
-                # print(f'check_incompletes(): {incompletes[writer]}')
-    # print(f'check_seed_incompletes(): incomplete assignments = {incompletes}')
     print(f'check_seed_incompletes(): Got {len(incompletes)} incompleted assignments.')
-
-def parse_story_assignments(assignments: dict, values: list):
-    if not values:
-        return {}
-    
-    # print(f'Writer, Incomplete Assignments')    
-    for row in values:        
-        if row and row[2] and row[2].lower() != 'writer':
-            # print(f'parse_story_assignments(): {row}')
-            writer = utils.get_writer_name(row[2])
-            story_name = row[1]
-            status = row[5]
-            if status != STATUS_COMPLETE:
-                update_incompletes(assignments, writer, story_name + " is " + status)
-                # print(f'parse_story_assignments(): {assignments[writer]}')
-    # print(f'parse_story_assignments(): incomplete assignments = {assignments}')
-    print(f'parse_story_assignments(): Got {len(assignments)} incompleted assignments.')
-
-def parse_art_assignments(values: list) -> dict:
-    if not values:
-        return {}
-    
-    results = {}
-    print(f'Writer  Grade  Total ')
-    for row in values:
-        if row and row[0] and row[0].lower() != 'writer':
-            lastname = row[0].lower()
-            firstname = row[1].lower()     
-            p = Production(firstname, lastname)
-            # print(f'parse_grades(): {p}')
-            # TODO: change key to fullname after fixing the sheets
-            results[firstname] = p
-        
-    print(f'parse_grades(): Got {len(results)} grades DONE')    
-    return results
 
 def get_incompleted(commands):
     """

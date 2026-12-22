@@ -1,5 +1,3 @@
-import pytest
-
 import app as campy
 import slacks.api as slack_api
 

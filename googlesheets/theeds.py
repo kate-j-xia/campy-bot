@@ -1,11 +1,5 @@
-# import os.path
-
-# import asyncio
-# from googleapiclient.discovery import build
-# from tokenize import tokenize
 import itertools
 
-# from .gauth import authenticate
 from .production import Production
 from . import utils
 from . import constants as const
@@ -23,7 +17,6 @@ COMPLETION_MAX_NUM = 5
 
 UPLOADS_SHEET_ID = "1-nkn_oOwenidq_dHRcgW5Ic_G5_zcei668oG5TCmVFE"
 UPLOADS_RANGE_NAME = "Online Uploads!C2:I"
-# UPLOADS_RANGE_NAMES = ["Online Uploads!C2:D", "Online Uploads!E2:I"]
 UPLOADS_COL_START = 2
 UPLOADS_COL_END = 6
 UPLOADS_MAX_NUM = 5
@@ -43,11 +36,9 @@ def parse_completions(grades: dict, values: list):
             if not g:
                 continue
             
-            # completions = itertools.islice(row, COMPLETION_COL_START, COMPLETION_COL_END)
             completions = row[COMPLETION_COL_START:COMPLETION_COL_END]
             print(f'parse_completions(): {completions}')
             for key, value in zip(const.COMPLETION_ITEMS, completions):
-                # print(f'parse_completions(): {key}, {value}, {Completion_points[key]}')
                 if value == const.COMPLETION_STATUS_COMPLETE:                    
                     setattr(g, key, const.Completion_points[key])
                     total += const.Completion_points[key]
@@ -90,12 +81,9 @@ def parse_grades(values: list) -> dict:
     print(f'Writer  Grade  Total ')
     for row in values:
         if row and row[0].lower() != 'writer'.lower():
-            lastname = row[0].lower()
-            firstname = row[1].lower()     
             writer = utils.get_writer_name(row[2])
             p = Production(writer)
 
-            # print(f'parse_grades(): {p}')
 
             # TODO: change key to fullname after fixing the sheets
             results[writer] = p
