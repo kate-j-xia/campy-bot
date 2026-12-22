@@ -1,7 +1,5 @@
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-import numpy as np
-import pandas as pd
 
 from .gauth import authenticate
 from .production import Production
@@ -22,9 +20,9 @@ def get_sheet_values(sheet_id: str, range_name: str) -> list:
         print("No data found.")
         return []
 
-    # Googlesheets will omit empty cells
-    df = pd.DataFrame(values)
-    results = df.replace([''], [None]).values.tolist()
+    # Google Sheets leaves out empty cells at the end of a row, so fill them with None
+    width = max(len(row) for row in values)
+    results = [[cell or None for cell in row] + [None] * (width - len(row)) for row in values]
     print(f"get_sheet_values(): got {len(results)} rows")
     return results
 
