@@ -18,6 +18,19 @@ import config
 SUB_COMMAND_NOTIFY = "notify"
 SUB_COMMAND_GRADE = "grade"
 
+HELP_TEXT = (
+    "`/campy notify <number>`: Notifies writers of incomplete assignments where <number> is:\n"
+    "           0 or empty = all incomplete assignments \n"
+    "           1 = story ideas \n"
+    "           2 = sources \n"
+    "           3 = outlines \n"
+    "           4 = first draft \n"
+    "           5 = final draft \n"
+    "          eg. `/campy notify 2` will notify all incomplete *sources*\n"
+    "`/campy grade`: Transfers grading from Seed spreadsheet\n"
+    "`/campy`: Displays help text"
+)
+
 app = FastAPI()
 
 def send_response(response_url: str, text: str):
@@ -72,93 +85,38 @@ def send_reminder(client: WebClient, assignments: dict, users: dict) -> str:
         summary += " Not reminded: " + ", ".join(skipped) + "."
     return summary
 
-def notify(client: WebClient, users, commands):
+def notify(client: WebClient, users: dict, commands: list) -> str:
     incompletes = get_incompleted(commands)
     if incompletes is None:
-        header = "Hi there, please select a correct option. \nUsage: \n"
-        display_help(client, header)
-        return
-    # print(f'notify(): send following reminders - {incompletes}')
-    send_reminder(client, incompletes, users)
-
-def display_help(slack_client: WebClient, header=None):
-    if header is None or header == "":
-        header = "Hi! Campybot is a tool to help manage the production cycle. \n"
-    help_text =  header + \
-            "`/campy notify <number>`: Notifies writers of incomplete assignemnts where <number> is:\n" \
-            "           0 or empty = all incompleted assignments \n" \
-            "           1 = story ideas \n" \
-            "           2 = sources \n" \
-            "           3 = outlines \n" \
-            "           4 = first draft \n" \
-            "           5 = final draft \n" \
-            "          eg. `/campy notify 2` will notify all incompleted *sources*\n" \
-            "`/campy grade`: Transfers grading from Seed spreadsheet\n" + \
-            "`/campy`: Displays help text"
-    slack_client.chat_postMessage(channel=config.SLACK_CHANNEL_ID, 
-                                  text=f'{help_text}')
-
-def process_commands(slack_client: WebClient, text: str) -> list:
-    if text is None or text == "":
-        # print("process_commands(): no sub_command, show Help")
-        display_help(slack_client)
-        return 
-    
-    sub_commands = text.lower().split()
-    print(f'process_commands(): {sub_commands}')
-    return sub_commands
+        return "Hi there, please select a correct option. \nUsage: \n" + HELP_TEXT
+    return send_reminder(client, incompletes, users)
 
 @app.post("/productions")
 async def production_status(request: Request, background_tasks: BackgroundTasks):
     if not slackAPI.is_from_slack(await request.body(), request.headers):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Slack signature")
 
+    data = await request.form()
+    commands = (data.get('text') or '').lower().split()
+    print(f'production_status(): command = {commands}')
+    slack_client = slackAPI.get_slack_client()
+
     try:
-        slack_client = slackAPI.get_slack_client()
-        print("production_status(): Got a campy request... ")
-        
-        users = slackAPI.get_users(slack_client)
-        
-        # headers = request.headers
-        # print(f'production_status(): headers = {headers}')
-        data = await request.form()
-        
-        print(f'production_status(): formData = {data}')
-        if data is not None and data.get('command') == config.SLACK_COMMAND:        
-            text = data.get('text')
-            response_url = data.get('response_url')
-            # user_id = data.get('user_id')
-            channel_id = data.get('channel_id')
-            print(f'production_status(): command = {text} in channel {channel_id}')
-            sub_commands = process_commands(slack_client, text)
-            if sub_commands is None or len(sub_commands) == 0:
-                return
-            if sub_commands[0] == SUB_COMMAND_NOTIFY:
-                print(f'production_status(): notify... {sub_commands}')
-                notify(slack_client, users, sub_commands)
-            elif sub_commands[0] == SUB_COMMAND_GRADE:
-                print(f'production_status(): grading...')
-                grade(response_url, background_tasks)
-        # return with an empty body to prevent `null`
-        # return JSONResponse(content={})  
-        response = {            
-            "response_type": "ephemeral",  # This ensures the response is visible only to the user
-            "text": "Notification sent."  # An empty string prevents `null` from showing
-        }
-        return Response(json.dumps(response), media_type="application/json")
-        
-    except HTTPException as exc:
-        print(f'production_status(): HTTPException - {exc.status_code} {exc.detail}')
-        # slack_client.chat_postMessage(channel=CHANNEL_ID_CAMPY, 
-        #                              text=f'Something wrong happened on Slack, please contact admin.')
-        raise exc
-    except Exception as e:        
-        print(f"production_status(): ERROR - {e}")
-        slack_client.chat_postMessage(channel=config.SLACK_CHANNEL_ID, 
-                                      text=f'*_There is some problem on the server, please retry later._*')
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, 
+        if commands and commands[0] == SUB_COMMAND_NOTIFY:
+            text = notify(slack_client, slackAPI.get_users(slack_client), commands)
+        elif commands and commands[0] == SUB_COMMAND_GRADE:
+            text = grade(data.get('response_url'), background_tasks)
+        else:
+            text = "Hi! Campybot is a tool to help manage the production cycle. \n" + HELP_TEXT
+    except Exception as e:
+        print(f"production_status(): ERROR - {e!r}")
+        slack_client.chat_postMessage(channel=config.SLACK_CHANNEL_ID,
+                                      text='*_There is some problem on the server, please retry later._*')
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                             detail="Internal Server Error")
-        
+
+    # "ephemeral" means only the person who typed the command sees the reply
+    return {"response_type": "ephemeral", "text": text}
 
 @app.get("/")
 @app.get("/index")

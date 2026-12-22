@@ -112,34 +112,23 @@ def parse_art_assignments(values: list) -> dict:
 
 def get_incompleted(commands):
     """
-        Get incompleted assignments on production sheets
+        Get incompleted assignments on production sheets.
+        Returns None if the requested assignment number is not valid.
     """
     try:
-        incompletes = {}
-        # assignments = utils.get_sheet_values(GRADES_SHEET_ID, GRADES_RANGE_NAME)
-        assignments = utils.get_sheet_values(config.SEED_SHEET_ID, config.SEED_RANGE_NAME)
-        # parse_story_assignments(incompletes, utils.get_sheet_values(ASSIGNMENTS_SHEET_ID, STORY_RANGE_NAME))                                    
-        # parse_art_assignments(incompletes, utils.get_sheet_values(UPLOADS_SHEET_ID, ART_RANGE_NAME))
-        # parse_social_media(incompletes, utils.get_sheet_values(UPLOADS_SHEET_ID, SOCIAL_MEDIA_RANGE_NAME))
-        if len(commands) > 1:
-            which_column = int(commands[1])            
-            print(f'get_incompleted(): get column {which_column} incompletes only.')
-            if which_column < config.SEED_INCOMP_COL_START or which_column > config.SEED_INCOMP_COL_END:
-                print(f'get_incompleted(): invalid column for SEED sheet - {which_column}')
-                return None
-            check_seed_incompletes(incompletes, assignments, which_column)
-        else: # check for all assignments
-            for inc in const.Incompletes:
-                print(f'get_incompleted(): {inc.value}')
-                check_seed_incompletes(incompletes, assignments, inc.value)
+        which_column = int(commands[1]) if len(commands) > 1 else 0
+    except ValueError:
+        return None
+    if which_column == 0: # check for all assignments
+        columns = [inc.value for inc in const.Incompletes]
+    elif config.SEED_INCOMP_COL_START <= which_column <= config.SEED_INCOMP_COL_END:
+        columns = [which_column]
+    else:
+        return None
 
-        print(f'get_incompleted(): got total {len(incompletes)} incompleted assignments...')
-
-        return incompletes
-    
-    except HttpError as err:
-        print(err)
-        return [err]
-
-
-
+    incompletes = {}
+    assignments = utils.get_sheet_values(config.SEED_SHEET_ID, config.SEED_RANGE_NAME)
+    for column in columns:
+        check_seed_incompletes(incompletes, assignments, column)
+    print(f'get_incompleted(): got total {len(incompletes)} incompleted assignments...')
+    return incompletes

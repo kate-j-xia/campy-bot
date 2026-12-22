@@ -56,3 +56,37 @@ def test_malformed_timestamp_is_rejected(client):
     response = client.post("/productions", data={"command": "/campy"}, headers={
         "X-Slack-Request-Timestamp": "soon", "X-Slack-Signature": "v0=abc"})
     assert response.status_code == 401
+
+
+SEED_ROWS = [["News", "Budget", "Alex", "Complete", "Incomplete", "Complete", "Complete", "Complete"]]
+
+
+@pytest.fixture
+def seed_sheet(monkeypatch):
+    from googlesheets import utils
+    # SEED_BASE_COLUMN + 1 is the first status column
+    monkeypatch.setattr(utils, "get_sheet_values", lambda *args: [row[:3] + [None] + row[3:] for row in SEED_ROWS])
+
+
+def test_grade_runs_and_replies_that_it_started(client, monkeypatch):
+    replies = []
+    monkeypatch.setattr(campy, "do_grading", lambda: 3)
+    monkeypatch.setattr(campy, "send_response", lambda url, text: replies.append((url, text)))
+    assert signed_post(client, "grade").json()["text"].startswith("Grading started")
+    assert replies == [("https://example.com/reply", "Grading done: updated 3 writers.")]
+
+
+def test_notify_replies_with_the_reminder_summary(client, seed_sheet):
+    assert signed_post(client, "notify 2").json()["text"] == \
+        "Sent 0 reminders. Not reminded: alex (not found in Slack)."
+
+
+def test_notify_zero_means_every_assignment(client, seed_sheet):
+    assert "alex" in signed_post(client, "notify 0").json()["text"]
+
+
+@pytest.mark.parametrize("text", ["notify 9", "notify soon", "dance"])
+def test_invalid_command_gets_help_not_a_success_message(client, seed_sheet, text):
+    response = signed_post(client, text)
+    assert response.status_code == 200
+    assert "/campy notify <number>" in response.json()["text"]
