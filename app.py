@@ -146,6 +146,9 @@ def process_commands(slack_client: WebClient, text: str) -> list:
 
 @app.post("/productions")
 async def production_status(request: Request, background_tasks: BackgroundTasks):
+    if not slackAPI.is_from_slack(await request.body(), request.headers):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Slack signature")
+
     try:
         slack_client = slackAPI.get_slack_client()
         print("production_status(): Got a campy request... ")

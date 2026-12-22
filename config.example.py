@@ -2,6 +2,7 @@
 # config.py is gitignored, so secrets stay out of the repo.
 
 SLACK_CLIENT_TOKEN = "<your slack bot token>"
+SLACK_SIGNING_SECRET = "<your slack signing secret>"
 SLACK_CHANNEL_ID = "#campy"
 SLACK_COMMAND = "/campy"
 

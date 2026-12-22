@@ -1,4 +1,5 @@
 from slack import WebClient
+from slack.signature import SignatureVerifier
 import config
 
 # Slack Bot User OAuth Token
@@ -6,6 +7,15 @@ SLACK_CLIENT_TOKEN = config.SLACK_CLIENT_TOKEN
 
 def get_slack_client():
     return WebClient(token=SLACK_CLIENT_TOKEN)
+
+def is_from_slack(body: bytes, headers) -> bool:
+    """
+        Checks that a request was signed by Slack within the last 5 minutes
+    """
+    try:
+        return SignatureVerifier(config.SLACK_SIGNING_SECRET).is_valid_request(body, dict(headers))
+    except ValueError:  # malformed timestamp or body
+        return False
 
 def get_users(client: WebClient) -> {}:
     
