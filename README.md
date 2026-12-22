@@ -1,107 +1,71 @@
-# Newspaper Production Slackbot
+# campy bot
 
-A Slack bot for Production Cycle Management
+A Slack bot that helps a student newsroom keep track of its production cycle. Editors type a command in Slack, and the bot reads the production spreadsheets, reminds writers about unfinished work and fills in grades.
 
-## Introduction
+## Commands
 
-This is a Slackbot for journalism production that allows users to notify staff writers on pending assignments and grade their works. The Slackbot is a service on cloud that responds to the user commands on Slack. It automates the management process for users and their assignments on the Slack channels.
+| Command | What it does |
+|---|---|
+| `/campy` | Shows help |
+| `/campy notify` | Messages every writer who has incomplete assignments |
+| `/campy notify 1` to `5` | Same, for one stage: 1 story ideas, 2 sources, 3 outline, 4 first draft, 5 final draft |
+| `/campy grade` | Calculates grades from the production sheets and writes them to the grade sheet |
+| `/campy assign` | Gives each story without a writer to whoever has the fewest unfinished stories |
 
-## Features
+## How it works
 
-- Notify users of incomplete assignments in the team.
-- Grade works based on submissions.
+1. Slack sends the command to a FastAPI server, which checks that the request was really signed by Slack.
+2. The bot reads the production sheets through the Google Sheets API.
+3. For `notify`, it matches each writer to a Slack account, messages them, and tells the editor who it could not reach.
+4. For `grade`, it replies right away and grades in the background, because Slack expects an answer within 3 seconds. It sends a second message when grading finishes or fails.
+5. For `assign`, it gives each story without a writer to whoever has the fewest unfinished stories. Ties are settled with a token ring, based on how Cassandra spreads data across servers.
 
-## Installation
+| File | Role |
+|---|---|
+| `app.py` | Server and commands |
+| `slacks/api.py` | Slack requests, users and messages |
+| `googlesheets/notification.py` | Finds incomplete assignments |
+| `googlesheets/delegation.py` | Picks writers for unassigned stories |
+| `googlesheets/theeds.py` | Calculates and saves grades |
+| `googlesheets/utils.py` | Reads and writes sheets |
 
-To use the Campy Slack Bot, follow these steps:
+## Setup
 
-- Install (latest) Python 3.12, if not yet
-
-- Create Python Virtual env:
+Needs Python 3.12.
 
 ```
 python3 -m venv venv
-source ./venv/bin/activate
-cd venv
-```
-
-- Clone the repository:
-
-```
-git clone https://github.com/kate-j-xia/campy-bot.git
-```
-
-
-- Navigate to the project directory:
-
-```
-cd campy-bot
-```
-
-- Install the dependencies:
-
-```
+source venv/bin/activate
 pip install -r requirements.txt
+cp config.example.py config.py
 ```
 
-(NOTE, you might need to adjust the requirements.txt file to accommodate your env)
+Fill in `config.py`, and save a Google service account key as `key.json`. Both files are ignored by git. The signing secret is in your Slack app's settings under Basic Information.
 
-## Pre-requisites
+Run the server with `python app.py`, then point the Slack slash command to `https://<your server>/productions`.
 
-- Join the Campy workspace and channels as necessary
-- Create the necessary Google Spreadsheets, eg. SEED, GRADES, etc.
-- Make sure the Google sheets are filled with **correct/valid columns and values**
-- Prepare configuration/env variables:
+## Tests
 
-  1. update config.py and copy it to `campy-bot` directory:
-     
-     ```
-     SLACK_CLIENT_TOKEN = "<Your slack client TOKEN>"
-     SLACK_CHANNEL_ID = "#campy"
-     SLACK_COMMAND = "/campy"
-  
-     GRADES_SHEET_ID = "<YOUR GRADES SHEET ID>"
-     GRADES_RANGE_NAME = "A4:M"
-     GRADES_BASE_COLUMN = 6
-     GRADES_INCOMP_COL_START = 1
-     GRADES_INCOMP_COL_END = 5
-      
-     SEED_SHEET_ID = "<YOUR SEED SHEET ID>"
-     SEED_RANGE_NAME = "A2:I"
-     SEED_BASE_COLUMN = 3
-     SEED_INCOMP_COL_START = 1
-     SEED_INCOMP_COL_END = 5
-     ```
-     
-  3. copy `key.json` file to `campy-bot` directory
+The tests use made-up data and do not need Slack or Google accounts.
 
-## Usage
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
 
-Use following commands:
+## Revisiting this project in 2026
 
-- `/campy`: display the help text
-- `/campy notify <number 1 - 5>`: notify users of incompleted assignments
+I built the first version in 2024 (tagged `original-2024`). Coming back to it, these were the main problems:
 
-    where _number_ is optional \
-    0 or empty - all incompeleted assignments \
-    1 - story ideas; 2 - sources; 3 - outlines; 4 - first draft; 5 - final draft \
-    eg. `/campy notify 2` will notify all incmpleted *sources* \
-- `/campy grade`: grade
-- `/campy assign`: give each story without a writer to whoever has the fewest unfinished stories
+- **Reminders leaked between writers.** The message was built up inside a loop, so each writer also got the reminders for everyone before them.
+- **Names were matched by first name only.** Two people with the same first name could get each other's reminders, and unmatched writers were skipped silently. The bot now messages nobody when it is unsure, and tells the editor.
+- **The bot said grading was done even when it failed.** Errors were printed and dropped. Now they reach the person who ran the command.
+- **Requests were not verified.** Anyone with the server address could run commands. Requests now need a valid Slack signature, and SSL checks are back on.
+- **The tests could not run.** They are replaced with tests that cover each problem above.
 
+## Limits
 
-## Contributing
-
-Contributions are welcome! If you would like to contribute to this project, please follow these steps:
-
-- Fork the repository.
-- Create a new branch for your feature or bug fix.
-- Make your changes.
-- Commit your changes.
-- Push your changes to your forked repository.
-- Submit a pull request (PR)
-- Please make sure to update tests as appropriate.
-- Once the PR is merged into `main`
-- rebuild/restart the project from `main` 
-- verify the changes are effective on the site and on Slack channels
-
+- Writers are matched by name. Storing Slack ids in the sheet would be more reliable.
+- Grades are saved one row at a time, so a failure partway through can leave some rows updated and others not.
+- Reminders are sent before the bot replies, so a large staff could pass Slack's 3 second limit.
+- Column positions are fixed, so changing the sheet layout can break the bot.
