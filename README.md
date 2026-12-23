@@ -4,7 +4,7 @@ Slack bot for newspaper production cycle. Section editors use specialized comman
 
 ## Basic Section Commands
 
-| Basic Commands |
+| Command | What it does |
 |---|---|
 | `/campy` | Shows help |
 | `/campy notify` | Messages every writer who has incomplete assignments |
