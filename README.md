@@ -2,15 +2,7 @@
 
 Slack bot for newspaper production cycle. Section editors use specialized commands in Slack to automate communication and progress tracking. Slack bot reads the production spreadsheets, grading status, calendar, and streamlines communication within staff.
 
-## Basic Section Commands
-
-| Command | What it does |
-|---|---|
-| `/campy` | Shows help |
-| `/campy notify` | Messages every writer who has incomplete assignments |
-| `/campy notify 1` to `5` | For each stage: 1 story ideas, 2 sources, 3 outline, 4 first draft, 5 final draft |
-| `/campy grade` | Calculates grades from the production sheets and writes them to the grade sheet |
-| `/campy assign` | Gives each story without a writer to whoever has the fewest unfinished stories |
+## Section Commands
 
 1. Slack sends the command to a FastAPI server, which checks that the request was really signed by Slack.
 2. The bot reads the production sheets through the Google Sheets API.
