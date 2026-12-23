@@ -35,6 +35,18 @@ def update_values(sheet_id, range_name, value_input_option, values):
         body={"values": values},
     ).execute()
 
+def update_cells(sheet_id: str, cells: dict):
+    """
+        Update several single cells in one request, so they are all saved or none are
+    """
+    return get_sheet().values().batchUpdate(
+        spreadsheetId=sheet_id,
+        body={
+            "valueInputOption": "RAW",
+            "data": [{"range": cell, "values": [[value]]} for cell, value in cells.items()],
+        },
+    ).execute()
+
 def get_writer_name(name_str: str) -> str:
     if name_str is None:
         return ""
