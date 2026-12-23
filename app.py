@@ -5,6 +5,7 @@ import time
 from slack import WebClient
 import requests
 
+from googlesheets.delegation import assign_stories
 from googlesheets.theeds import do_grading
 from googlesheets.notification import get_incompleted
 import slacks.api as slackAPI
@@ -12,6 +13,7 @@ import config
 
 SUB_COMMAND_NOTIFY = "notify"
 SUB_COMMAND_GRADE = "grade"
+SUB_COMMAND_ASSIGN = "assign"
 
 HELP_TEXT = (
     "`/campy notify <number>`: Notifies writers of incomplete assignments where <number> is:\n"
@@ -23,6 +25,7 @@ HELP_TEXT = (
     "           5 = final draft \n"
     "          eg. `/campy notify 2` will notify all incomplete *sources*\n"
     "`/campy grade`: Transfers grading from Seed spreadsheet\n"
+    "`/campy assign`: Gives each story without a writer to whoever has the fewest unfinished stories\n"
     "`/campy`: Displays help text"
 )
 
@@ -51,6 +54,24 @@ def grade(response_url: str, background_tasks: BackgroundTasks) -> str:
     background_tasks.add_task(gen_results, response_url)
     return "Grading started. You will get a message here when it finishes."
 
+def send_dms(client: WebClient, messages: dict, users: dict) -> tuple:
+    """
+        Messages each writer. Returns how many were reached and a list of who was not.
+    """
+    sent = 0
+    skipped = []
+    for writer, mesg in messages.items():
+        user_ids = users.get(writer.strip(), [])
+        if not user_ids:
+            skipped.append(f"{writer} (not found in Slack)")
+        elif len(user_ids) > 1:
+            skipped.append(f"{writer} (more than one Slack user has this name)")
+        elif slackAPI.send_dm(client, user_ids[0], f"Hey <@{user_ids[0]}>, {mesg}"):
+            sent += 1
+        else:
+            skipped.append(f"{writer} (Slack could not deliver it)")
+    return sent, skipped
+
 def send_reminder(client: WebClient, assignments: dict, users: dict) -> str:
     """
         Messages each writer about their own assignments.
@@ -59,26 +80,43 @@ def send_reminder(client: WebClient, assignments: dict, users: dict) -> str:
     if not assignments:
         return "There are no incomplete assignments."
 
-    sent = 0
-    skipped = []
-    for writer, tasks in assignments.items():
-        user_ids = users.get(writer.strip(), [])
-        if not user_ids:
-            skipped.append(f"{writer} (not found in Slack)")
-        elif len(user_ids) > 1:
-            skipped.append(f"{writer} (more than one Slack user has this name)")
-        else:
-            mesg = f"Hey <@{user_ids[0]}>, reminder that your {''.join(tasks)}. \n" \
+    messages = {
+        writer: f"reminder that your {''.join(tasks)}. \n"
                 "This is past due, so please notify your Seed as soon as you complete this assignment."
-            if slackAPI.send_dm(client, user_ids[0], mesg):
-                sent += 1
-            else:
-                skipped.append(f"{writer} (Slack could not deliver it)")
-
+        for writer, tasks in assignments.items()
+    }
+    sent, skipped = send_dms(client, messages, users)
     summary = f"Sent {sent} reminder{'' if sent == 1 else 's'}."
     if skipped:
         summary += " Not reminded: " + ", ".join(skipped) + "."
     return summary
+
+def gen_assignments(client: WebClient, response_url: str):
+    """
+        Assigns stories in the background, then tells each writer and the editor
+    """
+    try:
+        users = slackAPI.get_users(client)
+        assigned = assign_stories()
+    except Exception as e:
+        print(f'gen_assignments(): assigning failed - {e!r}')
+        send_response(response_url, "Assigning failed. Please check the Seed sheet and try again.")
+        return
+
+    if not assigned:
+        send_response(response_url, "Every story already has a writer.")
+        return
+
+    messages = {writer: f"you have been assigned: {', '.join(stories)}." for writer, stories in assigned.items()}
+    _, skipped = send_dms(client, messages, users)
+    text = "Stories assigned:\n" + "\n".join(f"{writer}: {', '.join(stories)}" for writer, stories in assigned.items())
+    if skipped:
+        text += "\nNot messaged: " + ", ".join(skipped) + "."
+    send_response(response_url, text)
+
+def assign(client: WebClient, response_url: str, background_tasks: BackgroundTasks) -> str:
+    background_tasks.add_task(gen_assignments, client, response_url)
+    return "Assigning stories. You will get a message here when it finishes."
 
 def notify(client: WebClient, users: dict, commands: list) -> str:
     incompletes = get_incompleted(commands)
@@ -101,6 +139,8 @@ async def production_status(request: Request, background_tasks: BackgroundTasks)
             text = notify(slack_client, slackAPI.get_users(slack_client), commands)
         elif commands and commands[0] == SUB_COMMAND_GRADE:
             text = grade(data.get('response_url'), background_tasks)
+        elif commands and commands[0] == SUB_COMMAND_ASSIGN:
+            text = assign(slack_client, data.get('response_url'), background_tasks)
         else:
             text = "Hi! Campybot is a tool to help manage the production cycle. \n" + HELP_TEXT
     except Exception as e:
