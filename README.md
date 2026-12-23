@@ -1,6 +1,6 @@
 # campy bot
 
-Slack bot for newspaper production cycle. Section editors use specialized commands in Slack to automate communication and progress tracking. Slack bot reads the production spreadsheets, grading status, calendar, and streamlines communication within staff.
+Slack bot for newspaper production cycle. Section editors use specialized commands in Slack to automate communication and progress tracking. It reads the production spreadsheets, finds incomplete assignments, and calculates grades.
 
 ## Section Commands
 
