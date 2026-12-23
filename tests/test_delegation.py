@@ -12,7 +12,6 @@ def story(name, writer=None, statuses=(None,) * 5):
 
 @pytest.fixture
 def assign(monkeypatch):
-    """Runs assign_stories on made-up sheets and returns the result and the saved cells."""
     def run(writers, stories):
         sheets = {
             config.GRADES_SHEET_ID: [["Writer", None, "Name"]] + [["x", None, name] for name in writers],

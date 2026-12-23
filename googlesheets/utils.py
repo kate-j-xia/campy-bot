@@ -37,7 +37,7 @@ def update_values(sheet_id, range_name, value_input_option, values):
 
 def update_cells(sheet_id: str, cells: dict):
     """
-        Update several single cells in one request, so they are all saved or none are
+        Update several single cells in one request
     """
     return get_sheet().values().batchUpdate(
         spreadsheetId=sheet_id,

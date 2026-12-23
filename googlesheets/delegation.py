@@ -7,16 +7,12 @@ from . import constants as const
 from .theeds import GRADES_RANGE_NAME
 import config
 
-# more tokens per writer spreads each writer more evenly around the ring
 TOKENS_PER_WRITER = 8
 
 def get_token(key: str) -> int:
     return int(hashlib.md5(key.encode()).hexdigest(), 16)
 
 def build_ring(writers: list) -> list:
-    """
-        Gives each writer several tokens on a ring, like nodes in Cassandra
-    """
     return sorted((get_token(f"{writer}-{i}"), writer) for writer in writers for i in range(TOKENS_PER_WRITER))
 
 def pick_writer(ring: list, story: str, loads: dict) -> str:
@@ -35,10 +31,9 @@ def is_finished(row: list) -> bool:
     statuses = row[first:last + 1]
     return len(statuses) == last + 1 - first and all(s == const.COMPLETION_STATUS_COMPLETE for s in statuses)
 
-def assign_stories() -> dict:
+def get_writers() -> dict:
     """
-        Gives every story without a writer to someone and saves the names on the Seed sheet.
-        Returns the new stories for each writer.
+        Maps each writer's lowercase name to their name on the grade sheet
     """
     names = {}
     for row in utils.get_sheet_values(config.GRADES_SHEET_ID, GRADES_RANGE_NAME):
@@ -46,7 +41,14 @@ def assign_stories() -> dict:
             names[utils.get_writer_name(row[2]).strip()] = row[2].strip()
     if not names:
         raise ValueError("no writers found on the grade sheet")
+    return names
 
+def assign_stories() -> dict:
+    """
+        Gives every story without a writer to someone and saves the names on the Seed sheet.
+        Returns the new stories for each writer.
+    """
+    names = get_writers()
     loads = dict.fromkeys(names, 0)
     unassigned = []
     tab, _, cells = config.SEED_RANGE_NAME.rpartition("!")

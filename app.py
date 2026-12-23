@@ -109,7 +109,9 @@ def gen_assignments(client: WebClient, response_url: str):
 
     messages = {writer: f"you have been assigned: {', '.join(stories)}." for writer, stories in assigned.items()}
     _, skipped = send_dms(client, messages, users)
-    text = "Stories assigned:\n" + "\n".join(f"{writer}: {', '.join(stories)}" for writer, stories in assigned.items())
+    count = sum(len(stories) for stories in assigned.values())
+    text = f"Assigned {count} {'story' if count == 1 else 'stories'}:\n"
+    text += "\n".join(f"{writer}: {', '.join(stories)}" for writer, stories in assigned.items())
     if skipped:
         text += "\nNot messaged: " + ", ".join(skipped) + "."
     send_response(response_url, text)

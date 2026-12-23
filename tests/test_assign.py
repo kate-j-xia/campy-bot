@@ -1,9 +1,9 @@
 import pytest
+from fastapi.testclient import TestClient
 
 import app as campy
 from tests.test_reminders import FakeSlack, member
 from tests.test_requests import signed_post
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -24,6 +24,7 @@ def test_writers_are_messaged_and_the_editor_gets_a_summary(assign):
     first, reply, sent = assign(lambda: {"alex": ["News story _a_", "Arts story _b_"], "sam": ["News story _c_"]})
     assert first.startswith("Assigning stories")
     assert sent == {"U1": "Hey <@U1>, you have been assigned: News story _a_, Arts story _b_."}
+    assert reply.startswith("Assigned 3 stories:")
     assert "sam: News story _c_" in reply
     assert "Not messaged: sam (not found in Slack)." in reply
 
