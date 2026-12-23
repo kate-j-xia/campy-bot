@@ -87,6 +87,7 @@ Use following commands:
     1 - story ideas; 2 - sources; 3 - outlines; 4 - first draft; 5 - final draft \
     eg. `/campy notify 2` will notify all incmpleted *sources* \
 - `/campy grade`: grade
+- `/campy assign`: give each story without a writer to whoever has the fewest unfinished stories
 
 
 ## Contributing
